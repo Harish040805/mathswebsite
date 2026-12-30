@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mathematical Shape Wave Simulation (3 Containers)</title>
+    <style>
+        :root {
+            --bg: #07090f;
+            --panel: rgba(16, 20, 32, 0.92);
+            --border: rgba(255, 255, 255, 0.14);
+            --text: #eef2ff;
+            --muted: #94a3b8;
+            --accent: #22d3ee;
+            --green: #34d399;
+            --orange: #f59e0b;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            width: 100vw;
+            height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+            overflow: hidden;
+            user-select: none;
+            display: grid;
+            grid-template-columns: 50vw 50vw;
+            grid-template-rows: 50vh 50vh;
+        }
+
+        .container {
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        #drawContainer {
+            grid-column: 1;
+            grid-row: 1 / span 2;
+            border-right: 2px solid rgba(255, 255, 255, 0.22);
+        }
+
+        #rightColumn {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #equationBar {
+            flex: 0 0 auto;
+            background: var(--panel);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.22);
+            padding: 8px 12px;
+            font-size: 11px;
+            line-height: 1.4;
+            color: var(--text);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            white-space: nowrap;
+            overflow-x: auto;
+            z-index: 10;
+        }
+
+        #equationBar .eq-label {
+            color: var(--accent);
+            font-weight: 700;
+            margin-right: 8px;
+        }
+
+        #equationBar .eq-sub {
+            color: var(--muted);
+            margin-left: 10px;
+        }
+
+        #greenWaveContainer {
+            flex: 1 1 50%;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.22);
+        }
+
+        #orangeWaveContainer {
+            flex: 1 1 50%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        #drawCanvas { cursor: crosshair; }
+
+        .pane-label {
+            position: absolute;
+            top: 10px;
+            left: 12px;
+            z-index: 5;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            padding: 4px 9px;
+            border-radius: 6px;
+            background: rgba(7, 9, 15, 0.75);
+            border: 1px solid var(--border);
+            pointer-events: none;
+        }
+
+        .pane-label.green { color: var(--green); border-color: rgba(52, 211, 153, 0.45); }
+        .pane-label.orange { color: var(--orange); border-color: rgba(245, 158, 11, 0.45); }
+
+        .topbar {
+            position: absolute;
+            top: 10px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            align-items: center;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(8px);
+            padding: 6px 8px;
+            border-radius: 10px;
+            z-index: 10;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(8px);
+            padding: 8px 10px;
+            border-radius: 10px;
+            z-index: 10;
+        }
+
+        button {
+            padding: 5px 10px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.15s ease;
+        }
+
+        button:hover { background: rgba(255, 255, 255, 0.14); }
+        button.active {
+            background: var(--accent);
+            color: #041018;
+            border-color: transparent;
+        }
+        button.toggle-on {
+            border-color: var(--green);
+            color: var(--green);
+        }
+
+        .group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        input[type="range"] {
+            width: 78px;
+            accent-color: var(--accent);
+        }
+
+        .readout {
+            font-variant-numeric: tabular-nums;
+            color: var(--text);
+            min-width: 28px;
+            text-align: right;
+        }
+
+        .divider {
+            width: 1px;
+            height: 18px;
+            background: var(--border);
+        }
+
+        .hud {
+            position: absolute;
+            top: 86px;
+            left: 12px;
+            font-size: 11px;
+            color: var(--muted);
+            background: rgba(7, 9, 15, 0.72);
+            padding: 5px 9px;
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            pointer-events: none;
+            z-index: 6;
+        }
+    </style>
+</head>
+<body>
+    <!-- Container 1: Drawing & Epicycles (50% W x 100% H) -->
+    <section class="container" id="drawContainer">
+        <div class="topbar" id="shapeBar">
+            <button data-tool="freehand" class="active">Freehand</button>
+            <div class="divider"></div>
+            <button data-tool="line">Line</button>
+            <button data-tool="circle">Circle</button>
+            <button data-tool="oval">Oval</button>
+            <button data-tool="square">Square</button>
+            <button data-tool="rectangle">Rectangle</button>
+            <button data-tool="triangle">Triangle</button>
+            <button data-tool="parallelogram">Parallelogram</button>
+            <button data-tool="rhombus">Rhombus</button>
+        </div>
+
+        <div class="hud" id="hud">Draw freehand or drag a regular shape.</div>
+
+        <canvas id="drawCanvas"></canvas>
+
+        <div class="controls">
+            <button id="playPauseBtn" class="active">Pause</button>
+            <button id="epicyclesBtn" class="toggle-on">Epicycles: ON</button>
+            <button id="clearBtn">Clear</button>
+
+            <div class="group">
+                <label for="harmonicsSlider">Harmonics</label>
+                <input type="range" id="harmonicsSlider" min="3" max="256" value="64">
+                <span class="readout" id="harmonicsVal">64</span>
+            </div>
+
+            <div class="group">
+                <label for="speedSlider">Speed</label>
+                <input type="range" id="speedSlider" min="0.1" max="3" step="0.1" value="1">
+                <span class="readout" id="speedVal">1.0</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Right Column: General Equation Bar + Container 2 (Green) + Container 3 (Orange) -->
+    <div id="rightColumn">
+        <div id="equationBar">
+            <span class="eq-label">GENERAL EQUATION:</span>
+            <span id="eqText">z(t) = Σ c_k e^{ikt} — draw a shape to predict its equation.</span>
+            <span class="eq-sub" id="eqMeta"></span>
+        </div>
+
+        <!-- Container 2: Green X(t) Wave -->
+        <section class="container" id="greenWaveContainer">
+            <div class="pane-label green">GREEN WAVE · x(t) = Re Σ c_k e^{ikt}</div>
+            <canvas id="greenCanvas"></canvas>
+        </section>
+
+        <!-- Container 3: Orange Y(t) Wave -->
+        <section class="container" id="orangeWaveContainer">
+            <div class="pane-label orange">ORANGE WAVE · y(t) = Im Σ c_k e^{ikt}</div>
+            <canvas id="orangeCanvas"></canvas>
+        </section>
+    </div>
+
+    <script>
+        const SAMPLE_COUNT = 256;
+
+        const drawContainer = document.getElementById('drawContainer');
+        const greenContainer = document.getElementById('greenWaveContainer');
+        const orangeContainer = document.getElementById('orangeWaveContainer');
+
+        const drawCanvas = document.getElementById('drawCanvas');
+        const greenCanvas = document.getElementById('greenCanvas');
+        const orangeCanvas = document.getElementById('orangeCanvas');
+
+        const drawCtx = drawCanvas.getContext('2d');
+        const greenCtx = greenCanvas.getContext('2d');
+        const orangeCtx = orangeCanvas.getContext('2d');
+
+        const hud = document.getElementById('hud');
+        const eqText = document.getElementById('eqText');
+        const eqMeta = document.getElementById('eqMeta');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const epicyclesBtn = document.getElementById('epicyclesBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const harmonicsSlider = document.getElementById('harmonicsSlider');
+        const harmonicsVal = document.getElementById('harmonicsVal');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedVal = document.getElementById('speedVal');
+
+        let tool = 'freehand';
+        let isPointerDown = false;
+        let dragStart = null;
+        let dragCurrent = null;
+        let rawPoints = [];
+
+        let fourier = [];
+        let baseSamples = [];
+        let trail = [];
+        let greenHistory = [];
+        let orangeHistory = [];
+
+        let time = 0;
+        let playing = true;
+        let showEpicycles = true;
+
+        function sizeCanvasToContainer(canvas, ctx, container) {
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function resizeAll() {
+            sizeCanvasToContainer(drawCanvas, drawCtx, drawContainer);
+            sizeCanvasToContainer(greenCanvas, greenCtx, greenContainer);
+            sizeCanvasToContainer(orangeCanvas, orangeCtx, orangeContainer);
+        }
+        window.addEventListener('resize', resizeAll);
+        resizeAll();
+
+        document.getElementById('shapeBar').addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-tool]');
+            if (!btn) return;
+            tool = btn.dataset.tool;
+            document.querySelectorAll('#shapeBar button[data-tool]').forEach(b => {
+                b.classList.toggle('active', b === btn);
+            });
+            hud.textContent = tool === 'freehand'
+                ? 'Freehand: draw any closed or open regular/irregular shape.'
+                : `${btn.textContent}: click and drag to size and place.`;
+        });
+
+        function pathLength(pts) {
+            let len = 0;
+            for (let i = 1; i < pts.length; i++) {
+                len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            }
+            return len;
+        }
+
+        function resampleContour(pts, count) {
+            if (pts.length < 2) return [];
+            const closed = [...pts];
+            const first = closed[0];
+            const last = closed[closed.length - 1];
+            if (Math.hypot(first.x - last.x, first.y - last.y) > 1e-3) {
+                closed.push({ x: first.x, y: first.y });
+            }
+
+            const total = pathLength(closed);
+            if (total === 0) return Array.from({ length: count }, () => ({ x: first.x, y: first.y }));
+
+            const step = total / count;
+            const out = [{ x: closed[0].x, y: closed[0].y }];
+            let accum = 0;
+            let i = 0;
+
+            while (out.length < count && i < closed.length - 1) {
+                const a = closed[i];
+                const b = closed[i + 1];
+                const seg = Math.hypot(b.x - a.x, b.y - a.y);
+                if (seg === 0) { i++; continue; }
+
+                if (accum + seg >= step) {
+                    const t = (step - accum) / seg;
+                    const nx = a.x + (b.x - a.x) * t;
+                    const ny = a.y + (b.y - a.y) * t;
+                    out.push({ x: nx, y: ny });
+                    closed[i] = { x: nx, y: ny };
+                    accum = 0;
+                } else {
+                    accum += seg;
+                    i++;
+                }
+            }
+
+            while (out.length < count) {
+                out.push({ ...closed[closed.length - 1] });
+            }
+            return out;
+        }
+
+        function buildShapeVertices(shape, p0, p1) {
+            const x0 = p0.x, y0 = p0.y;
+            const dx = p1.x - x0;
+            const dy = p1.y - y0;
+            const w = Math.abs(dx) || 80;
+            const h = Math.abs(dy) || 80;
+            const cx = x0 + dx / 2;
+            const cy = y0 + dy / 2;
+            const signX = dx >= 0 ? 1 : -1;
+            const signY = dy >= 0 ? 1 : -1;
+            const segments = 96;
+
+            switch (shape) {
+                case 'line': {
+                    const steps = 32;
+                    return Array.from({ length: steps }, (_, i) => {
+                        const t = i / steps;
+                        return {
+                            x: x0 + (p1.x - x0) * t,
+                            y: y0 + (p1.y - y0) * t
+                        };
+                    });
+                }
+                case 'circle': {
+                    const r = Math.max(w, h) / 2;
+                    return Array.from({ length: segments }, (_, i) => {
+                        const a = (i / segments) * Math.PI * 2;
+                        return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+                    });
+                }
+                case 'oval': {
+                    const rx = w / 2, ry = h / 2;
+                    return Array.from({ length: segments }, (_, i) => {
+                        const a = (i / segments) * Math.PI * 2;
+                        return { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) };
+                    });
+                }
+                case 'square': {
+                    const s = Math.max(w, h);
+                    const xB = x0 + signX * s, yB = y0 + signY * s;
+                    return [
+                        { x: x0, y: y0 }, { x: xB, y: y0 },
+                        { x: xB, y: yB }, { x: x0, y: yB }
+                    ];
+                }
+                case 'rectangle':
+                    return [
+                        { x: x0, y: y0 }, { x: p1.x, y: y0 },
+                        { x: p1.x, y: p1.y }, { x: x0, y: p1.y }
+                    ];
+                case 'triangle':
+                    return [
+                        { x: cx, y: y0 },
+                        { x: x0 + w, y: y0 + h },
+                        { x: x0, y: y0 + h }
+                    ];
+                case 'parallelogram': {
+                    const skew = w * 0.25;
+                    return [
+                        { x: x0 + skew, y: y0 },
+                        { x: x0 + w, y: y0 },
+                        { x: x0 + w - skew, y: y0 + h },
+                        { x: x0, y: y0 + h }
+                    ];
+                }
+                case 'rhombus':
+                    return [
+                        { x: cx, y: y0 },
+                        { x: x0 + w, y: cy },
+                        { x: cx, y: y0 + h },
+                        { x: x0, y: cy }
+                    ];
+                default:
+                    return [];
+            }
+        }
+
+        function computeDFT(samples) {
+            const N = samples.length;
+            const terms = [];
+
+            for (let k = 0; k < N; k++) {
+                let re = 0;
+                let im = 0;
+                const freq = k <= N / 2 ? k : k - N;
+
+                for (let n = 0; n < N; n++) {
+                    const angle = (2 * Math.PI * freq * n) / N;
+                    const cos = Math.cos(angle);
+                    const sin = Math.sin(angle);
+                    const x = samples[n].x;
+                    const y = samples[n].y;
+                    re += x * cos + y * sin;
+                    im += y * cos - x * sin;
+                }
+
+                re /= N;
+                im /= N;
+
+                terms.push({
+                    freq,
+                    re,
+                    im,
+                    amp: Math.hypot(re, im),
+                    phase: Math.atan2(im, re)
+                });
+            }
+
+            terms.sort((a, b) => b.amp - a.amp);
+            return terms;
+        }
+
+        function isShapeClosed(pts) {
+            if (pts.length < 3) return false;
+            const xs = pts.map(p => p.x);
+            const ys = pts.map(p => p.y);
+            const diag = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1;
+            const gap = Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y);
+            return gap / diag < 0.12;
+        }
+
+        function fitLineR2(pts) {
+            const n = pts.length;
+            const meanX = pts.reduce((s, p) => s + p.x, 0) / n;
+            const meanY = pts.reduce((s, p) => s + p.y, 0) / n;
+            let num = 0, denX = 0, denY = 0;
+            for (const p of pts) {
+                const dx = p.x - meanX, dy = p.y - meanY;
+                num += dx * dy;
+                denX += dx * dx;
+                denY += dy * dy;
+            }
+            if (denX < 1e-6) return { r2: 1, vertical: true, x: meanX };
+            const m = num / denX;
+            const b = meanY - m * meanX;
+            const r2 = (num * num) / (denX * denY || 1);
+            return { r2, vertical: false, m, b };
+        }
+
+        function updateGeneralEquation(pts) {
+            if (!fourier.length) {
+                eqText.textContent = 'z(t) = Σ c_k e^{ikt} — draw a shape to predict its equation.';
+                eqMeta.textContent = '';
+                return;
+            }
+
+            const kCount = Math.min(Number(harmonicsSlider.value), fourier.length);
+            const active = fourier.slice(0, kCount);
+            const dc = fourier.find(t => t.freq === 0) || { re: 0, im: 0 };
+            const totalEnergy = active.reduce((s, t) => s + t.amp * t.amp, 0) || 1;
+
+            let accumEnergy = 0;
+            let kept = 0;
+            for (const t of active) {
+                accumEnergy += t.amp * t.amp;
+                kept++;
+                if (accumEnergy / totalEnergy >= 0.99) break;
+            }
+
+            const fmt = (n) => n.toFixed(1);
+            const terms = active
+                .filter(t => t.freq !== 0 && t.amp > 0.75)
+                .slice(0, 6)
+                .map(t => {
+                    const sign = t.freq >= 0 ? '+' : '-';
+                    const w = Math.abs(t.freq);
+                    return `(${fmt(t.amp)}∠${t.phase.toFixed(2)})e^{i${sign}${w}t}`;
+                });
+
+            const seriesPart = `z(t) ≈ (${fmt(dc.re)} + ${fmt(dc.im)}i)` + (terms.length ? ' + ' + terms.join(' + ') : '');
+
+            let prefix = '';
+            if (pts && pts.length > 1 && !isShapeClosed(pts)) {
+                const line = fitLineR2(pts);
+                if (line.r2 > 0.992) {
+                    prefix = line.vertical
+                        ? `[Open Line: x = ${line.x.toFixed(1)}] `
+                        : `[Open Line: y = ${line.m.toFixed(2)}x + ${line.b.toFixed(1)}] `;
+                } else {
+                    const p0 = pts[0], p1 = pts[pts.length - 1];
+                    prefix = `[Open Arc: z(u)=(1-u)(${fmt(p0.x)}+${fmt(p0.y)}i)+u(${fmt(p1.x)}+${fmt(p1.y)}i)+r(u)] `;
+                }
+            }
+
+            eqText.textContent = prefix + seriesPart;
+            eqMeta.textContent = `(${kept}/${kCount} terms = ${((Math.min(1, accumEnergy / totalEnergy)) * 100).toFixed(1)}% energy)`;
+        }
+
+        function setShapeFromPoints(pts) {
+            if (pts.length < 3) return;
+            baseSamples = resampleContour(pts, SAMPLE_COUNT);
+            fourier = computeDFT(baseSamples);
+            harmonicsSlider.max = fourier.length;
+            if (Number(harmonicsSlider.value) > fourier.length) {
+                harmonicsSlider.value = fourier.length;
+                harmonicsVal.textContent = fourier.length;
+            }
+            time = 0;
+            trail = [];
+            greenHistory = [];
+            orangeHistory = [];
+            updateGeneralEquation(pts);
+            hud.textContent = `DFT ready: ${fourier.length} harmonics computed.`;
+        }
+
+        function getDrawPos(e) {
+            const rect = drawCanvas.getBoundingClientRect();
+            return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        }
+
+        drawCanvas.addEventListener('pointerdown', (e) => {
+            isPointerDown = true;
+            const pos = getDrawPos(e);
+            dragStart = pos;
+            dragCurrent = pos;
+            if (tool === 'freehand') rawPoints = [pos];
+        });
+
+        drawCanvas.addEventListener('pointermove', (e) => {
+            if (!isPointerDown) return;
+            const pos = getDrawPos(e);
+            dragCurrent = pos;
+            if (tool === 'freehand') {
+                const last = rawPoints[rawPoints.length - 1];
+                if (!last || Math.hypot(pos.x - last.x, pos.y - last.y) > 3) {
+                    rawPoints.push(pos);
+                }
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (!isPointerDown) return;
+            isPointerDown = false;
+
+            if (tool === 'freehand') {
+                if (rawPoints.length > 4) setShapeFromPoints(rawPoints);
+                rawPoints = [];
+            } else if (dragStart && dragCurrent) {
+                setShapeFromPoints(buildShapeVertices(tool, dragStart, dragCurrent));
+            }
+            dragStart = null;
+            dragCurrent = null;
+        });
+
+        playPauseBtn.addEventListener('click', () => {
+            playing = !playing;
+            playPauseBtn.textContent = playing ? 'Pause' : 'Play';
+            playPauseBtn.classList.toggle('active', playing);
+        });
+
+        epicyclesBtn.addEventListener('click', () => {
+            showEpicycles = !showEpicycles;
+            epicyclesBtn.textContent = `Epicycles: ${showEpicycles ? 'ON' : 'OFF'}`;
+            epicyclesBtn.classList.toggle('toggle-on', showEpicycles);
+        });
+
+        clearBtn.addEventListener('click', () => {
+            fourier = [];
+            baseSamples = [];
+            trail = [];
+            greenHistory = [];
+            orangeHistory = [];
+            rawPoints = [];
+            updateGeneralEquation(null);
+            hud.textContent = 'Cleared. Draw a shape or select a regular shape.';
+        });
+
+        harmonicsSlider.addEventListener('input', () => {
+            harmonicsVal.textContent = harmonicsSlider.value;
+            updateGeneralEquation(baseSamples);
+        });
+
+        speedSlider.addEventListener('input', () => {
+            speedVal.textContent = Number(speedSlider.value).toFixed(1);
+        });
+
+        function evaluateEpicycles(terms, count, t) {
+            let x = 0, y = 0;
+            const chain = [];
+            const kMax = Math.min(count, terms.length);
+
+            for (let i = 0; i < kMax; i++) {
+                const term = terms[i];
+                const angle = term.freq * t + term.phase;
+                const prevX = x, prevY = y;
+                x += term.amp * Math.cos(angle);
+                y += term.amp * Math.sin(angle);
+                chain.push({ prevX, prevY, x, y, amp: term.amp });
+            }
+            return { x, y, chain };
+        }
+
+        function renderWaveCanvas(canvas, ctx, history, color, dcOffset) {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+
+            ctx.fillStyle = '#07090f';
+            ctx.fillRect(0, 0, w, h);
+
+            // Grid lines
+            ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+            ctx.lineWidth = 1;
+            for (let y = 0; y <= h; y += 48) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+            for (let x = 0; x <= w; x += 64) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+
+            // Center baseline
+            const midY = h / 2;
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+            ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
+
+            if (history.length > 1) {
+                const maxAmp = Math.max(40, ...history.map(v => Math.abs(v)));
+                const scale = (h * 0.38) / maxAmp;
+
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2.6;
+                ctx.beginPath();
+                for (let i = 0; i < history.length; i++) {
+                    const px = w - 24 - i * 1.4;
+                    if (px < 0) break;
+                    const py = midY + (history[i] - dcOffset) * scale;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+
+                const tipY = midY + (history[0] - dcOffset) * scale;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(w - 24, tipY, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function render() {
+            const drawRect = drawContainer.getBoundingClientRect();
+            const w = drawRect.width;
+            const h = drawRect.height;
+
+            drawCtx.fillStyle = '#07090f';
+            drawCtx.fillRect(0, 0, w, h);
+
+            drawCtx.strokeStyle = 'rgba(255,255,255,0.05)';
+            drawCtx.lineWidth = 1;
+            drawCtx.beginPath();
+            drawCtx.moveTo(0, h / 2); drawCtx.lineTo(w, h / 2);
+            drawCtx.moveTo(w / 2, 0); drawCtx.lineTo(w / 2, h);
+            drawCtx.stroke();
+
+            if (baseSamples.length > 1) {
+                drawCtx.strokeStyle = 'rgba(255,255,255,0.18)';
+                drawCtx.setLineDash([4, 4]);
+                drawCtx.lineWidth = 1.5;
+                drawCtx.beginPath();
+                baseSamples.forEach((p, idx) => idx === 0 ? drawCtx.moveTo(p.x, p.y) : drawCtx.lineTo(p.x, p.y));
+                drawCtx.closePath();
+                drawCtx.stroke();
+                drawCtx.setLineDash([]);
+            }
+
+            if (isPointerDown && tool === 'freehand' && rawPoints.length > 1) {
+                drawCtx.strokeStyle = '#ffffff';
+                drawCtx.lineWidth = 2.5;
+                drawCtx.beginPath();
+                rawPoints.forEach((p, idx) => idx === 0 ? drawCtx.moveTo(p.x, p.y) : drawCtx.lineTo(p.x, p.y));
+                drawCtx.stroke();
+            } else if (isPointerDown && dragStart && dragCurrent) {
+                const verts = buildShapeVertices(tool, dragStart, dragCurrent);
+                if (verts.length > 1) {
+                    drawCtx.strokeStyle = '#38bdf8';
+                    drawCtx.lineWidth = 2;
+                    drawCtx.beginPath();
+                    verts.forEach((p, idx) => idx === 0 ? drawCtx.moveTo(p.x, p.y) : drawCtx.lineTo(p.x, p.y));
+                    drawCtx.closePath();
+                    drawCtx.stroke();
+                }
+            }
+
+            let dcX = 0, dcY = 0;
+
+            if (fourier.length > 0) {
+                dcX = fourier[0].re;
+                dcY = fourier[0].im;
+
+                const kCount = Number(harmonicsSlider.value);
+                const { x, y, chain } = evaluateEpicycles(fourier, kCount, time);
+
+                if (showEpicycles) {
+                    for (const node of chain) {
+                        drawCtx.strokeStyle = 'rgba(34, 211, 238, 0.22)';
+                        drawCtx.lineWidth = 1;
+                        drawCtx.beginPath();
+                        drawCtx.arc(node.prevX, node.prevY, node.amp, 0, Math.PI * 2);
+                        drawCtx.stroke();
+
+                        drawCtx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
+                        drawCtx.beginPath();
+                        drawCtx.moveTo(node.prevX, node.prevY);
+                        drawCtx.lineTo(node.x, node.y);
+                        drawCtx.stroke();
+                    }
+                }
+
+                trail.push({ x, y });
+                if (trail.length > SAMPLE_COUNT * 2) trail.shift();
+
+                drawCtx.strokeStyle = '#22d3ee';
+                drawCtx.lineWidth = 2.5;
+                drawCtx.beginPath();
+                trail.forEach((p, idx) => idx === 0 ? drawCtx.moveTo(p.x, p.y) : drawCtx.lineTo(p.x, p.y));
+                drawCtx.stroke();
+
+                drawCtx.fillStyle = '#ffffff';
+                drawCtx.beginPath();
+                drawCtx.arc(x, y, 4, 0, Math.PI * 2);
+                drawCtx.fill();
+
+                if (playing) {
+                    const maxHist = Math.ceil(greenContainer.getBoundingClientRect().width / 1.4) + 40;
+                    greenHistory.unshift(x);
+                    orangeHistory.unshift(y);
+                    if (greenHistory.length > maxHist) greenHistory.pop();
+                    if (orangeHistory.length > maxHist) orangeHistory.pop();
+
+                    const speed = Number(speedSlider.value);
+                    time += (Math.PI * 2 / SAMPLE_COUNT) * speed;
+                }
+            }
+
+            renderWaveCanvas(greenCanvas, greenCtx, greenHistory, '#34d399', dcX);
+            renderWaveCanvas(orangeCanvas, orangeCtx, orangeHistory, '#f59e0b', dcY);
+
+            requestAnimationFrame(render);
+        }
+
+        render();
+    </script>
+</body>
+</html>
